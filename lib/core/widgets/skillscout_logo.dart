@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'dart:math' as math;
 import '../theme/app_theme.dart';
 
-/// Professional Handshake SKILLSCOUT Logo - Trust & Connection
+/// Modern Animated SKILLSCOUT Logo
+/// Features a "Search & Connect" concept with a magnifying glass and interlocking hands
 class SkillScoutLogo extends StatefulWidget {
   final double size;
   final bool animate;
@@ -20,33 +20,27 @@ class SkillScoutLogo extends StatefulWidget {
   State<SkillScoutLogo> createState() => _SkillScoutLogoState();
 }
 
-class _SkillScoutLogoState extends State<SkillScoutLogo>
-    with TickerProviderStateMixin {
-  late AnimationController _pulseController;
-  late AnimationController _shakeController;
+class _SkillScoutLogoState extends State<SkillScoutLogo> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
-      duration: const Duration(milliseconds: 2000),
-      vsync: this,
-    );
-    _shakeController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
+    _controller = AnimationController(
+      duration: const Duration(seconds: 4),
       vsync: this,
     );
 
     if (widget.animate) {
-      _pulseController.repeat(reverse: true);
-      _shakeController.repeat(reverse: true);
+      _controller.repeat();
+    } else {
+      _controller.value = 1.0;
     }
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
-    _shakeController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
@@ -55,14 +49,19 @@ class _SkillScoutLogoState extends State<SkillScoutLogo>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _HandshakeLogoIcon(
-          size: widget.size,
-          pulseController: _pulseController,
-          shakeController: _shakeController,
+        SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: CustomPaint(
+            painter: _ModernLogoPainter(
+              animation: _controller,
+              primaryColor: const Color(0xFF9B1C42),
+              accentColor: const Color(0xFFE91E63),
+            ),
+          ),
         ),
-        
         if (widget.showText) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
           _LogoText(size: widget.size, animate: widget.animate),
         ],
       ],
@@ -70,336 +69,261 @@ class _SkillScoutLogoState extends State<SkillScoutLogo>
   }
 }
 
-class _HandshakeLogoIcon extends StatelessWidget {
-  final double size;
-  final AnimationController pulseController;
-  final AnimationController shakeController;
+class _ModernLogoPainter extends CustomPainter {
+  final Animation<double> animation;
+  final Color primaryColor;
+  final Color accentColor;
 
-  const _HandshakeLogoIcon({
-    required this.size,
-    required this.pulseController,
-    required this.shakeController,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([pulseController, shakeController]),
-      builder: (context, child) {
-        final pulse = pulseController.value;
-        final shake = shakeController.value;
-        
-        return Transform.scale(
-          scale: 1.0 + (pulse * 0.08),
-          child: Transform.translate(
-            offset: Offset(math.sin(shake * math.pi * 2) * 2, 0),
-            child: Container(
-              width: size,
-              height: size,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF9B1C42), // Maroon/Wine color from screenshot
-                    Color(0xFFB8274C), // Lighter maroon
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(size * 0.28), // Rounded square like screenshot
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF9B1C42).withOpacity(0.4 + pulse * 0.3),
-                    blurRadius: 25 + pulse * 15,
-                    offset: const Offset(0, 10),
-                  ),
-                  BoxShadow(
-                    color: const Color(0xFFB8274C).withOpacity(0.3 + pulse * 0.2),
-                    blurRadius: 35 + pulse * 10,
-                    offset: const Offset(0, 15),
-                    spreadRadius: -8,
-                  ),
-                ],
-              ),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Background circles for depth
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _BackgroundCirclesPainter(pulse),
-                    ),
-                  ),
-                  
-                  // Handshake icon
-                  CustomPaint(
-                    size: Size(size * 0.6, size * 0.6),
-                    painter: _HandshakeIconPainter(pulse),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    ).animate()
-      .scale(
-        duration: 600.ms,
-        curve: Curves.elasticOut,
-      )
-      .fadeIn(duration: 400.ms);
-  }
-}
-
-class _BackgroundCirclesPainter extends CustomPainter {
-  final double animationValue;
-  
-  _BackgroundCirclesPainter(this.animationValue);
+  _ModernLogoPainter({
+    required this.animation,
+    required this.primaryColor,
+    required this.accentColor,
+  }) : super(repaint: animation);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withOpacity(0.08)
-      ..style = PaintingStyle.fill;
-
     final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2;
     
-    // Draw subtle background circles for depth
-    canvas.drawCircle(center, size.width * 0.35, paint);
+    // Animation Phases
+    // 0.0 - 0.2: Entry (Scale up)
+    // 0.2 - 0.5: Search (Rotate handle)
+    // 0.5 - 0.8: Connect (Hands slide in)
+    // 0.8 - 1.0: Pulse (Glow)
     
-    paint.color = Colors.white.withOpacity(0.05);
-    canvas.drawCircle(center, size.width * 0.42, paint);
-  }
+    final entry = CurvedAnimation(
+      parent: animation, 
+      curve: const Interval(0.0, 0.2, curve: Curves.elasticOut)
+    ).value;
+    
+    final rotate = CurvedAnimation(
+      parent: animation, 
+      curve: const Interval(0.2, 0.5, curve: Curves.easeInOutBack)
+    ).value;
+    
+    final connect = CurvedAnimation(
+      parent: animation, 
+      curve: const Interval(0.5, 0.8, curve: Curves.elasticOut)
+    ).value;
+    
+    final pulse = CurvedAnimation(
+      parent: animation, 
+      curve: const Interval(0.8, 1.0, curve: Curves.easeOut)
+    ).value;
 
-  @override
-  bool shouldRepaint(covariant _BackgroundCirclesPainter oldDelegate) {
-    return oldDelegate.animationValue != animationValue;
-  }
-}
-
-class _HandshakeIconPainter extends CustomPainter {
-  final double animationValue;
-  
-  _HandshakeIconPainter(this.animationValue);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final w = size.width;
-    final h = size.height;
-    final centerX = w / 2;
-    final centerY = h / 2;
-
-    // Left hand (coming from left side)
-    final leftHandPath = Path();
-    
-    // Left wrist/arm
-    leftHandPath.moveTo(w * 0.15, centerY + h * 0.15);
-    leftHandPath.lineTo(w * 0.25, centerY + h * 0.1);
-    
-    // Left palm
-    leftHandPath.quadraticBezierTo(
-      w * 0.3, centerY,
-      w * 0.38, centerY - h * 0.05,
-    );
-    
-    // Left fingers wrapping
-    leftHandPath.quadraticBezierTo(
-      w * 0.42, centerY - h * 0.08,
-      w * 0.46, centerY - h * 0.06,
-    );
-    
-    // Left thumb
-    leftHandPath.lineTo(w * 0.48, centerY);
-    leftHandPath.lineTo(w * 0.44, centerY + h * 0.05);
-    leftHandPath.quadraticBezierTo(
-      w * 0.35, centerY + h * 0.12,
-      w * 0.25, centerY + h * 0.15,
-    );
-    leftHandPath.lineTo(w * 0.18, centerY + h * 0.2);
-    leftHandPath.close();
-
-    canvas.drawPath(leftHandPath, paint);
-
-    // Right hand (coming from right side)
-    final rightHandPath = Path();
-    
-    // Right wrist/arm
-    rightHandPath.moveTo(w * 0.85, centerY + h * 0.15);
-    rightHandPath.lineTo(w * 0.75, centerY + h * 0.1);
-    
-    // Right palm
-    rightHandPath.quadraticBezierTo(
-      w * 0.7, centerY,
-      w * 0.62, centerY - h * 0.05,
-    );
-    
-    // Right fingers wrapping
-    rightHandPath.quadraticBezierTo(
-      w * 0.58, centerY - h * 0.08,
-      w * 0.54, centerY - h * 0.06,
-    );
-    
-    // Right thumb
-    rightHandPath.lineTo(w * 0.52, centerY);
-    rightHandPath.lineTo(w * 0.56, centerY + h * 0.05);
-    rightHandPath.quadraticBezierTo(
-      w * 0.65, centerY + h * 0.12,
-      w * 0.75, centerY + h * 0.15,
-    );
-    rightHandPath.lineTo(w * 0.82, centerY + h * 0.2);
-    rightHandPath.close();
-
-    canvas.drawPath(rightHandPath, paint);
-
-    // Connection/handshake area (overlapping fingers)
-    final connectionPath = Path();
-    connectionPath.moveTo(w * 0.46, centerY - h * 0.06);
-    connectionPath.lineTo(w * 0.54, centerY - h * 0.06);
-    connectionPath.lineTo(w * 0.54, centerY + h * 0.02);
-    connectionPath.lineTo(w * 0.46, centerY + h * 0.02);
-    connectionPath.close();
-    
-    paint.color = Colors.white.withOpacity(0.9);
-    canvas.drawPath(connectionPath, paint);
-
-    // Add finger lines for detail
-    paint.style = PaintingStyle.stroke;
-    paint.strokeWidth = 1.5;
-    paint.color = Colors.white.withOpacity(0.3);
-    
-    // Left hand fingers
-    canvas.drawLine(
-      Offset(w * 0.36, centerY - h * 0.02),
-      Offset(w * 0.44, centerY - h * 0.04),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.38, centerY + h * 0.02),
-      Offset(w * 0.45, centerY),
-      paint,
-    );
-    
-    // Right hand fingers
-    canvas.drawLine(
-      Offset(w * 0.64, centerY - h * 0.02),
-      Offset(w * 0.56, centerY - h * 0.04),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.62, centerY + h * 0.02),
-      Offset(w * 0.55, centerY),
-      paint,
-    );
-
-    // Small sparkle/connection effect at handshake point
-    if (animationValue > 0.5) {
-      final sparkleOpacity = (math.sin(animationValue * math.pi * 4) * 0.5 + 0.5) * 0.6;
-      paint.style = PaintingStyle.fill;
-      paint.color = Colors.white.withOpacity(sparkleOpacity);
+    // 1. Pulse Effect (Background Rings)
+    if (pulse > 0) {
+      final pulsePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = accentColor.withOpacity((1 - pulse) * 0.6);
       
-      // Top sparkle
-      final topSparkle = Path();
-      topSparkle.moveTo(centerX, centerY - h * 0.12);
-      topSparkle.lineTo(centerX - w * 0.015, centerY - h * 0.1);
-      topSparkle.lineTo(centerX, centerY - h * 0.08);
-      topSparkle.lineTo(centerX + w * 0.015, centerY - h * 0.1);
-      topSparkle.close();
-      canvas.drawPath(topSparkle, paint);
+      canvas.drawCircle(center, radius * (0.85 + pulse * 0.3), pulsePaint);
+      canvas.drawCircle(center, radius * (0.85 + pulse * 0.15), pulsePaint);
+    }
+
+    // 2. Magnifying Glass Lens (Main Circle)
+    final bgPaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          primaryColor.withOpacity(0.9),
+          primaryColor,
+        ],
+        center: Alignment.topLeft,
+        radius: 1.2,
+      ).createShader(Rect.fromCircle(center: center, radius: radius * 0.85 * entry));
+
+    // Draw lens background with shadow
+    canvas.drawCircle(center, radius * 0.85 * entry, bgPaint);
+    
+    // Lens rim
+    if (entry > 0) {
+      final rimPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * 0.08
+        ..color = Colors.white.withOpacity(0.2);
+      canvas.drawCircle(center, radius * 0.85 * entry, rimPaint);
+    }
+
+    // 3. Magnifying Glass Handle
+    if (entry > 0) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      // Rotate handle from -90 deg to 45 deg
+      final startAngle = -math.pi / 2;
+      final endAngle = math.pi / 4;
+      final currentAngle = startAngle + (endAngle - startAngle) * rotate;
+      
+      canvas.rotate(currentAngle);
+      
+      final handlePaint = Paint()
+        ..color = primaryColor
+        ..strokeWidth = radius * 0.25
+        ..strokeCap = StrokeCap.round;
+        
+      // Draw handle extending from the circle
+      // Start at edge of circle
+      final handleStart = radius * 0.85 * entry;
+      final handleLength = radius * 0.4 * entry;
+      
+      canvas.drawLine(
+        Offset(handleStart, 0),
+        Offset(handleStart + handleLength, 0),
+        handlePaint,
+      );
+      
+      // Handle highlight
+      final highlightPaint = Paint()
+        ..color = Colors.white.withOpacity(0.2)
+        ..strokeWidth = radius * 0.08
+        ..strokeCap = StrokeCap.round;
+        
+      canvas.drawLine(
+        Offset(handleStart + handleLength * 0.2, -radius * 0.05),
+        Offset(handleStart + handleLength * 0.8, -radius * 0.05),
+        highlightPaint,
+      );
+      
+      canvas.restore();
+    }
+
+    // 4. Inner Icon: Stylized Handshake / "S"
+    if (entry > 0.5) {
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      
+      // Scale up the icon
+      final iconScale = math.min(1.0, (entry - 0.5) * 2);
+      canvas.scale(iconScale);
+
+      final iconPaint = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.fill;
+
+      // Slide offset for connection animation
+      final slideOffset = (1 - connect) * radius * 0.4;
+      
+      // Top Hand (Coming from top-left)
+      final path1 = Path();
+      // Start near center
+      path1.moveTo(-radius * 0.1 - slideOffset, -radius * 0.1);
+      // Curve up and left (Thumb/Top of hand)
+      path1.cubicTo(
+        -radius * 0.3 - slideOffset, -radius * 0.3, 
+        -radius * 0.5 - slideOffset, -radius * 0.1, 
+        -radius * 0.4 - slideOffset, radius * 0.1
+      );
+      // Curve down and right (Fingers)
+      path1.cubicTo(
+        -radius * 0.3 - slideOffset, radius * 0.3, 
+        -radius * 0.1 - slideOffset, radius * 0.2, 
+        0.0 - slideOffset, 0.0
+      );
+      path1.close();
+      
+      // Bottom Hand (Coming from bottom-right)
+      final path2 = Path();
+      path2.moveTo(radius * 0.1 + slideOffset, radius * 0.1);
+      path2.cubicTo(
+        radius * 0.3 + slideOffset, radius * 0.3, 
+        radius * 0.5 + slideOffset, radius * 0.1, 
+        radius * 0.4 + slideOffset, -radius * 0.1
+      );
+      path2.cubicTo(
+        radius * 0.3 + slideOffset, -radius * 0.3, 
+        radius * 0.1 + slideOffset, -radius * 0.2, 
+        0.0 + slideOffset, 0.0
+      );
+      path2.close();
+
+      canvas.drawPath(path1, iconPaint);
+      canvas.drawPath(path2, iconPaint);
+
+      // Connection Sparkle/Star in the middle
+      if (connect > 0.8) {
+        final sparkleScale = (math.sin(pulse * math.pi * 2) + 1) / 2; // 0 to 1
+        
+        final starPaint = Paint()..color = Colors.white;
+        
+        canvas.save();
+        canvas.scale(sparkleScale);
+        
+        // Draw a 4-pointed star
+        final starPath = Path();
+        const starSize = 10.0;
+        starPath.moveTo(0, -starSize);
+        starPath.quadraticBezierTo(0, 0, starSize, 0);
+        starPath.quadraticBezierTo(0, 0, 0, starSize);
+        starPath.quadraticBezierTo(0, 0, -starSize, 0);
+        starPath.quadraticBezierTo(0, 0, 0, -starSize);
+        starPath.close();
+        
+        canvas.drawPath(starPath, starPaint);
+        canvas.restore();
+      }
+
+      canvas.restore();
     }
   }
 
   @override
-  bool shouldRepaint(covariant _HandshakeIconPainter oldDelegate) {
-    return oldDelegate.animationValue != animationValue;
-  }
+  bool shouldRepaint(covariant _ModernLogoPainter oldDelegate) => true;
 }
 
 class _LogoText extends StatelessWidget {
   final double size;
   final bool animate;
 
-  const _LogoText({
-    required this.size,
-    required this.animate,
-  });
+  const _LogoText({required this.size, required this.animate});
 
   @override
   Widget build(BuildContext context) {
-    final fontSize = size * 0.25;
-    final badgeSize = fontSize * 0.38;
-
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
-        // Main title with gradient
-        ShaderMask(
-          shaderCallback: (bounds) => LinearGradient(
-            colors: [
-              AppTheme.primaryColor,
-              AppTheme.accentColor,
+        Text(
+          'SKILLSCOUT',
+          style: TextStyle(
+            fontSize: size * 0.24,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 2.0,
+            color: Colors.white,
+            shadows: [
+              Shadow(
+                color: Colors.black.withOpacity(0.3),
+                offset: const Offset(0, 4),
+                blurRadius: 8,
+              ),
             ],
-          ).createShader(bounds),
-          child: Text(
-            'SKILLSCOUT',
-            style: TextStyle(
-              fontSize: fontSize,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 2,
-              color: Colors.white,
-              shadows: [
-                Shadow(
-                  color: AppTheme.primaryColor.withOpacity(0.3),
-                  offset: const Offset(0, 2),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
           ),
-        ).animate(onPlay: (controller) {
-          if (animate) controller.repeat(reverse: true);
-        }).shimmer(
-          duration: 2000.ms,
-          color: Colors.white.withOpacity(0.2),
         ),
-        
         const SizedBox(height: 8),
-        
-        // Tagline badge
         Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: badgeSize * 1.2,
-            vertical: badgeSize * 0.5,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppTheme.primaryColor.withOpacity(0.15),
-                AppTheme.accentColor.withOpacity(0.15),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(badgeSize * 1.5),
+            color: Colors.white.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(30),
             border: Border.all(
-              color: AppTheme.primaryColor.withOpacity(0.3),
+              color: Colors.white.withOpacity(0.2),
               width: 1,
             ),
           ),
-          child: Text(
-            'Find • Book • Excel',
-            style: TextStyle(
-              fontSize: badgeSize,
-              fontWeight: FontWeight.w600,
-              color: AppTheme.primaryColor,
-              letterSpacing: 1,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.search, color: Colors.white, size: size * 0.12),
+              const SizedBox(width: 6),
+              Text(
+                'FIND • BOOK • EXCEL',
+                style: TextStyle(
+                  fontSize: size * 0.11,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
           ),
-        ).animate()
-          .fadeIn(delay: 200.ms, duration: 400.ms)
-          .slideY(begin: 0.3, end: 0, curve: Curves.easeOut),
+        ),
       ],
     );
   }
@@ -408,56 +332,20 @@ class _LogoText extends StatelessWidget {
 /// Compact logo for use in app bars
 class CompactSkillScoutLogo extends StatelessWidget {
   final double size;
-
-  const CompactSkillScoutLogo({
-    super.key,
-    this.size = 36,
-  });
+  const CompactSkillScoutLogo({super.key, this.size = 40});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF9B1C42), // Maroon/Wine color
-                Color(0xFFB8274C), // Lighter maroon
-              ],
-            ),
-            borderRadius: BorderRadius.circular(size * 0.25),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF9B1C42).withOpacity(0.25),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Center(
-            child: CustomPaint(
-              size: Size(size * 0.6, size * 0.6),
-              painter: _HandshakeIconPainter(0.5),
-            ),
-          ),
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _ModernLogoPainter(
+          animation: const AlwaysStoppedAnimation(1.0), // Show final state
+          primaryColor: const Color(0xFF9B1C42),
+          accentColor: const Color(0xFFE91E63),
         ),
-        SizedBox(width: size * 0.3),
-        Text(
-          'SKILLSCOUT',
-          style: TextStyle(
-            fontSize: size * 0.5,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
-            letterSpacing: 1,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

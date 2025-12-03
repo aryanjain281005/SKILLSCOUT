@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -14,8 +16,10 @@ class LeaderboardScreen extends StatefulWidget {
   State<LeaderboardScreen> createState() => _LeaderboardScreenState();
 }
 
-class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTickerProviderStateMixin {
+class _LeaderboardScreenState extends State<LeaderboardScreen> with TickerProviderStateMixin {
   late TabController _tabController;
+  late AnimationController _confettiController;
+  late AnimationController _pulseController;
   String _selectedPeriod = 'Week';
   final List<String> _periods = ['Week', 'Month', 'All Time'];
   String _selectedCategory = 'All Categories';
@@ -28,32 +32,80 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     'Painting',
     'Other',
   ];
+  
+  final ScrollController _scrollController = ScrollController();
+  double _scrollOffset = 0;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _confettiController = AnimationController(
+      duration: const Duration(seconds: 3),
+      vsync: this,
+    );
+    _pulseController = AnimationController(
+      duration: const Duration(seconds: 2),
+      vsync: this,
+    )..repeat(reverse: true);
+    
+    _scrollController.addListener(() {
+      setState(() {
+        _scrollOffset = _scrollController.offset;
+      });
+    });
+    
+    // Trigger confetti on first load
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (mounted) _confettiController.forward();
+    });
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _confettiController.dispose();
+    _pulseController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          _buildAppBar(),
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                _buildFilters(),
-                _buildTabSection(),
-                _buildTabContent(),
-              ],
+      body: Stack(
+        children: [
+          CustomScrollView(
+            controller: _scrollController,
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: [
+              _buildAppBar(),
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    _buildTop3Podium(),
+                    _buildFilters(),
+                    _buildTabSection(),
+                    _buildTabContent(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          // Floating confetti overlay
+          IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _confettiController,
+              builder: (context, child) {
+                return CustomPaint(
+                  size: MediaQuery.of(context).size,
+                  painter: _ConfettiPainter(
+                    progress: _confettiController.value,
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -62,67 +114,326 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
   }
 
   Widget _buildAppBar() {
+    // Parallax effect based on scroll
+    final parallaxOffset = _scrollOffset * 0.5;
+    
     return SliverAppBar(
-      expandedHeight: 180,
+      expandedHeight: 220,
       pinned: true,
+      stretch: true,
+      backgroundColor: AppTheme.primaryColor,
       flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: BoxDecoration(
-            gradient: AppTheme.primaryGradient,
+        stretchModes: const [
+          StretchMode.zoomBackground,
+          StretchMode.blurBackground,
+        ],
+        background: Stack(
+          children: [
+            // Animated gradient background
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF8B1538), Color(0xFFCE1E3C), Color(0xFFE23744)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+            ).animate(onPlay: (c) => c.repeat(reverse: true))
+             .shimmer(duration: 4.seconds, color: Colors.white.withOpacity(0.1)),
+            
+            // Floating decorative elements with parallax
+            Positioned(
+              top: -60 + parallaxOffset * 0.3,
+              right: -40,
+              child: _buildFloatingCircle(180, 0.08),
+            ),
+            Positioned(
+              top: 40 - parallaxOffset * 0.2,
+              left: -30,
+              child: _buildFloatingCircle(120, 0.06),
+            ),
+            Positioned(
+              bottom: 20 + parallaxOffset * 0.1,
+              right: 40,
+              child: _buildFloatingCircle(80, 0.05),
+            ),
+            
+            // Trophy icon with glow
+            Positioned(
+              top: 80,
+              right: 20,
+              child: AnimatedBuilder(
+                animation: _pulseController,
+                builder: (context, child) {
+                  return Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withOpacity(0.15),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.amber.withOpacity(0.3 + _pulseController.value * 0.2),
+                          blurRadius: 20 + _pulseController.value * 10,
+                          spreadRadius: 5 + _pulseController.value * 5,
+                        ),
+                      ],
+                    ),
+                    child: const Text('🏆', style: TextStyle(fontSize: 40)),
+                  );
+                },
+              ),
+            ).animate().scale(delay: 300.ms, curve: Curves.elasticOut),
+            
+            // Header content
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: Colors.white.withOpacity(0.3),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.leaderboard,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        ).animate().scale(delay: 100.ms, curve: Curves.elasticOut),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Leaderboard',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.5,
+                                ),
+                              ).animate().fadeIn(delay: 200.ms).slideX(begin: -0.2),
+                              const SizedBox(height: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.location_on, color: Colors.white70, size: 14),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Top performers in your area',
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ).animate().fadeIn(delay: 400.ms).slideX(begin: -0.2),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildFloatingCircle(double size, double opacity) {
+    return AnimatedBuilder(
+      animation: _pulseController,
+      builder: (context, child) {
+        return Transform.scale(
+          scale: 1 + _pulseController.value * 0.1,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withOpacity(opacity),
+            ),
           ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.leaderboard,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Leaderboard',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            Text(
-                              'Top performers in your area',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ).animate().fadeIn(duration: 500.ms).slideY(begin: -0.2, end: 0),
-                ],
+        );
+      },
+    );
+  }
+  
+  Widget _buildTop3Podium() {
+    return Consumer2<BookingProvider, ServiceProvider>(
+      builder: (context, bookingProvider, serviceProvider, child) {
+        final leaderboard = _generateMockLeaderboard(bookingProvider, serviceProvider);
+        if (leaderboard.length < 3) return const SizedBox.shrink();
+        
+        final top3 = leaderboard.take(3).toList();
+        
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // 2nd Place
+              _buildPodiumItem(
+                rank: 2,
+                data: top3[1],
+                height: 100,
+                delay: 300,
+              ),
+              const SizedBox(width: 8),
+              // 1st Place
+              _buildPodiumItem(
+                rank: 1,
+                data: top3[0],
+                height: 130,
+                delay: 100,
+              ),
+              const SizedBox(width: 8),
+              // 3rd Place
+              _buildPodiumItem(
+                rank: 3,
+                data: top3[2],
+                height: 80,
+                delay: 500,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+  
+  Widget _buildPodiumItem({
+    required int rank,
+    required Map<String, dynamic> data,
+    required double height,
+    required int delay,
+  }) {
+    final colors = [
+      [const Color(0xFFFFD700), const Color(0xFFFFA500)], // Gold
+      [const Color(0xFFC0C0C0), const Color(0xFF808080)], // Silver
+      [const Color(0xFFCD7F32), const Color(0xFF8B4513)], // Bronze
+    ];
+    
+    final medalEmoji = ['🥇', '🥈', '🥉'];
+    final gradient = LinearGradient(
+      colors: colors[rank - 1],
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+    );
+    
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Avatar with crown for #1
+          Stack(
+            alignment: Alignment.topCenter,
+            clipBehavior: Clip.none,
+            children: [
+              if (rank == 1)
+                Positioned(
+                  top: -20,
+                  child: const Text('👑', style: TextStyle(fontSize: 24))
+                    .animate(onPlay: (c) => c.repeat(reverse: true))
+                    .moveY(begin: 0, end: -5, duration: 1.seconds),
+                ),
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: gradient,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors[rank - 1][0].withOpacity(0.5),
+                      blurRadius: 12,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+                child: CircleAvatar(
+                  radius: rank == 1 ? 36 : 28,
+                  backgroundColor: Colors.white,
+                  child: Text(
+                    (data['name'] as String).substring(0, 1).toUpperCase(),
+                    style: TextStyle(
+                      fontSize: rank == 1 ? 24 : 18,
+                      fontWeight: FontWeight.bold,
+                      color: colors[rank - 1][0],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Name
+          Text(
+            (data['name'] as String).split(' ').first,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          // Score
+          Text(
+            '${data['score']} pts',
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 8),
+          // Podium
+          Container(
+            height: height,
+            decoration: BoxDecoration(
+              gradient: gradient,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              boxShadow: [
+                BoxShadow(
+                  color: colors[rank - 1][0].withOpacity(0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Text(
+                medalEmoji[rank - 1],
+                style: const TextStyle(fontSize: 32),
               ),
             ),
           ),
-        ),
-      ),
+        ],
+      ).animate()
+        .fadeIn(delay: delay.ms)
+        .slideY(begin: 0.3, delay: delay.ms, curve: Curves.elasticOut),
     );
   }
 
@@ -454,15 +765,14 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
                     children: [
                       _buildStatChip(Icons.star, rating.toStringAsFixed(1), Colors.amber[700]!),
-                      const SizedBox(width: 8),
                       _buildStatChip(Icons.check_circle, '$completedServices', AppTheme.successColor),
-                      const SizedBox(width: 8),
                       _buildStatChip(Icons.emoji_events, tier, _getTierColor(tier)),
-                      if (growth != null) ...[
-                        const SizedBox(width: 8),
+                      if (growth != null)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
@@ -485,7 +795,6 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
                             ],
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ],
@@ -803,3 +1112,74 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> with SingleTicker
     }).toList();
   }
 }
+
+/// Confetti Painter for celebration effect
+class _ConfettiPainter extends CustomPainter {
+  final double progress;
+  final math.Random _random = math.Random(42); // Fixed seed for consistent pattern
+  
+  _ConfettiPainter({required this.progress});
+  
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0 || progress >= 1) return;
+    
+    final colors = [
+      const Color(0xFFFFD700), // Gold
+      const Color(0xFFE23744), // Red
+      const Color(0xFF4CAF50), // Green
+      const Color(0xFF2196F3), // Blue
+      const Color(0xFFFF9800), // Orange
+      const Color(0xFF9C27B0), // Purple
+    ];
+    
+    for (int i = 0; i < 50; i++) {
+      final x = _random.nextDouble() * size.width;
+      final startY = -50.0;
+      final endY = size.height + 50;
+      final y = startY + (endY - startY) * progress;
+      
+      // Add some horizontal drift
+      final drift = math.sin(progress * math.pi * 2 + i) * 30;
+      
+      final paint = Paint()
+        ..color = colors[i % colors.length].withOpacity((1 - progress) * 0.8);
+      
+      // Draw different shapes
+      if (i % 3 == 0) {
+        // Circle
+        canvas.drawCircle(Offset(x + drift, y), 4 + (i % 4), paint);
+      } else if (i % 3 == 1) {
+        // Rectangle
+        canvas.drawRect(
+          Rect.fromCenter(center: Offset(x + drift, y), width: 6, height: 10),
+          paint,
+        );
+      } else {
+        // Star-like
+        final path = Path();
+        final cx = x + drift;
+        final cy = y;
+        final r = 5.0;
+        for (int j = 0; j < 5; j++) {
+          final angle = (j * 144 - 90) * math.pi / 180;
+          final px = cx + r * math.cos(angle);
+          final py = cy + r * math.sin(angle);
+          if (j == 0) {
+            path.moveTo(px, py);
+          } else {
+            path.lineTo(px, py);
+          }
+        }
+        path.close();
+        canvas.drawPath(path, paint);
+      }
+    }
+  }
+  
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter oldDelegate) {
+    return oldDelegate.progress != progress;
+  }
+}
+

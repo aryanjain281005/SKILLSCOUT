@@ -82,24 +82,17 @@ class Review {
   }
   
   Map<String, dynamic> toJson() {
+    // Only include fields that exist in the database schema
+    // Based on error: reviews table only has: id, booking_id, user_id, provider_id, rating, comment, created_at
+    // Note: rating must be integer in database, so convert from double
     return {
       'id': id,
       'booking_id': bookingId,
       'user_id': userId,
       'provider_id': providerId,
-      'service_id': serviceId,
-      'rating': rating,
+      'rating': rating.round(), // Convert to integer for database
       'comment': comment,
       'created_at': createdAt.toIso8601String(),
-      'quality_rating': qualityRating,
-      'speed_rating': speedRating,
-      'communication_rating': communicationRating,
-      'value_rating': valueRating,
-      'provider_response': providerResponse,
-      'response_date': responseDate?.toIso8601String(),
-      'helpful_count': helpfulCount,
-      'is_verified_booking': isVerifiedBooking,
-      'images': images,
     };
   }
   

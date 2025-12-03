@@ -51,7 +51,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
         slivers: [
           // Modern App Bar with Gradient
           SliverAppBar(
-            expandedHeight: 200,
+            expandedHeight: 280,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(

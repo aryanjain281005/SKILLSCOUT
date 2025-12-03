@@ -24,18 +24,31 @@ class BookingProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get error => _error;
   
-  /// Load my bookings (current user - auto-detect role)
+  /// Load my bookings (current user - client side)
   Future<void> loadMyBookings() async {
-    // This will be called from UI - implementation needed
     _isLoading = true;
     _error = null;
     notifyListeners();
     
     try {
-      // Will be implemented based on current user role
-      _myBookings = [];
+      // Get current authenticated user from Supabase
+      final currentUser = Supabase.instance.client.auth.currentUser;
+      if (currentUser == null) {
+        _error = 'User not authenticated';
+        _myBookings = [];
+        return;
+      }
+      
+      // Load bookings for the current user (client)
+      _myBookings = await _bookingService.getUserBookings(currentUser.id);
+      
+      // Set up real-time subscription for booking updates
+      _setupClientRealtimeSubscription(currentUser.id);
+      
+      print('DEBUG: Loaded ${_myBookings.length} bookings for user ${currentUser.id}');
     } catch (e) {
       _error = e.toString();
+      print('DEBUG: Error loading bookings: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -422,9 +435,35 @@ class BookingProvider with ChangeNotifier {
     try {
       await _bookingService.cancelBooking(bookingId);
       
-      // Update local state
+      // Update local state - find and update the booking status instead of removing
+      final bookingIndex = _myBookings.indexWhere((b) => b.id == bookingId);
+      if (bookingIndex != -1) {
+        final oldBooking = _myBookings[bookingIndex];
+        // Create updated booking with cancelled status
+        final cancelledBooking = Booking(
+          id: oldBooking.id,
+          userId: oldBooking.userId,
+          providerId: oldBooking.providerId,
+          serviceId: oldBooking.serviceId,
+          scheduledTime: oldBooking.scheduledTime,
+          status: AppConstants.bookingStatusCancelled, // Update status to cancelled
+          createdAt: oldBooking.createdAt,
+          serviceName: oldBooking.serviceName,
+          serviceImage: oldBooking.serviceImage,
+          servicePrice: oldBooking.servicePrice,
+          userName: oldBooking.userName,
+          userPhone: oldBooking.userPhone,
+          providerName: oldBooking.providerName,
+          providerPhone: oldBooking.providerPhone,
+          notes: oldBooking.notes,
+          hours: oldBooking.hours,
+        );
+        _myBookings[bookingIndex] = cancelledBooking;
+      }
+      
+      // Remove from pending/confirmed lists
       _pendingBookings.removeWhere((b) => b.id == bookingId);
-      _myBookings.removeWhere((b) => b.id == bookingId);
+      _confirmedBookings.removeWhere((b) => b.id == bookingId);
       
       notifyListeners();
       return true;

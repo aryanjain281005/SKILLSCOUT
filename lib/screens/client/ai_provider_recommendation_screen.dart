@@ -314,11 +314,13 @@ class _AIProviderRecommendationScreenState
             children: [
               Icon(Icons.help_outline, color: Colors.blue.shade700),
               const SizedBox(width: 10),
-              const Text(
-                'What do you need help with?',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+              const Expanded(
+                child: Text(
+                  'What do you need help with?',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

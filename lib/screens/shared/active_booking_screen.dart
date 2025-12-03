@@ -592,30 +592,69 @@ class _ActiveBookingScreenState extends State<ActiveBookingScreen> {
     UIUtils.showSuccess(context, 'Modify booking feature coming soon');
   }
 
-  void _cancelService() {
-    showDialog(
+  Future<void> _cancelService() async {
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cancel Service?'),
-        content: const Text('Are you sure you want to cancel this service? This action cannot be undone.'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.errorColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.warning_amber_rounded, color: AppTheme.errorColor),
+            ),
+            const SizedBox(width: 12),
+            const Text('Cancel Service?'),
+          ],
+        ),
+        content: const Text('Are you sure you want to cancel this service? This action cannot be undone and the provider will be notified.'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('No'),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No, Keep It'),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              UIUtils.showSuccess(context, 'Cancellation feature coming soon');
-            },
+            onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppTheme.errorColor,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('Yes, Cancel'),
           ),
         ],
       ),
     );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      final bookingProvider = Provider.of<BookingProvider>(context, listen: false);
+      final success = await bookingProvider.cancelBooking(widget.booking.id);
+      
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      
+      if (success) {
+        UIUtils.showSuccess(context, 'Service cancelled successfully');
+        Navigator.pop(context); // Go back to previous screen
+      } else {
+        UIUtils.showError(context, bookingProvider.error ?? 'Failed to cancel service');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        UIUtils.showError(context, 'Failed to cancel service: $e');
+      }
+    }
   }
 
   Future<void> _markComplete() async {

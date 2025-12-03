@@ -93,6 +93,15 @@ class AppTheme {
       ),
     ),
     
+    // Page Transitions
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: ZoomPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: ZoomPageTransitionsBuilder(),
+      },
+    ),
+    
     // App Bar Theme
     appBarTheme: AppBarTheme(
       elevation: 0,
